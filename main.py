@@ -9,8 +9,8 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
-from config import COMPANIES, ROLE_PRIORITY
-from fetchers import WorkdayFetcher, AdzunaFetcher, GreenhouseFetcher, LeverFetcher
+from config import COMPANIES, ROLE_PRIORITY, ENABLED_JOB_BOARDS, JOB_BOARD_ROLE_FILTERS
+from fetchers import WorkdayFetcher, AdzunaFetcher, GreenhouseFetcher, LeverFetcher, JobBoardAggregator
 from role_classifier import RoleClassifier
 from grad_program_finder import GradProgramFinder
 
@@ -42,6 +42,33 @@ def get_fetcher(company_key: str, company_config: dict):
         return AdzunaFetcher(company_config["name"])
 
     return None
+
+
+def fetch_from_job_boards(company_name: str, classifier: RoleClassifier) -> tuple:
+    """
+    Search major job boards (Indeed, Glassdoor, ZipRecruiter) for company jobs.
+
+    Returns:
+        (classified_jobs, total_jobs_found)
+    """
+    aggregator = JobBoardAggregator()
+    all_board_jobs = []
+
+    for board in ENABLED_JOB_BOARDS:
+        try:
+            jobs = aggregator.fetch_from_board(company_name, board)
+            all_board_jobs.extend(jobs)
+        except Exception as e:
+            pass  # Silently skip if board fetch fails
+
+    # Classify jobs from boards
+    classified_jobs = []
+    for job in all_board_jobs:
+        tagged_job = classifier.tag_job(job)
+        if classifier.should_include_job(tagged_job):
+            classified_jobs.append(tagged_job)
+
+    return classified_jobs, len(all_board_jobs)
 
 
 def fetch_all_jobs():
@@ -88,21 +115,29 @@ def fetch_all_jobs():
                 continue
 
             try:
-                jobs = fetcher.fetch_jobs()
-
-                # Classify and filter jobs by role
-                classified_jobs = []
-                for job in jobs:
+                # Fetch from company ATS
+                ats_jobs = fetcher.fetch_jobs()
+                classified_ats = []
+                for job in ats_jobs:
                     tagged_job = classifier.tag_job(job)
                     if classifier.should_include_job(tagged_job):
-                        classified_jobs.append(tagged_job)
+                        classified_ats.append(tagged_job)
 
+                # Fetch from job boards (Indeed, Glassdoor, ZipRecruiter)
+                classified_boards, total_board_jobs = fetch_from_job_boards(company_name, classifier)
+
+                # Combine all jobs
+                classified_jobs = classified_ats + classified_boards
                 all_jobs.extend(classified_jobs)
-                print(f"     ✓ Fetched {len(jobs)} jobs ({len(classified_jobs)} matching roles)")
+
+                print(f"     ✓ ATS: {len(ats_jobs)} ({len(classified_ats)} roles) | Boards: {total_board_jobs} ({len(classified_boards)} roles)")
                 results_summary[company_name] = {
                     "status": "success",
-                    "total_jobs": len(jobs),
-                    "classified_jobs": len(classified_jobs),
+                    "ats_jobs": len(ats_jobs),
+                    "ats_classified": len(classified_ats),
+                    "board_jobs": total_board_jobs,
+                    "board_classified": len(classified_boards),
+                    "total_classified": len(classified_jobs),
                     "region": region,
                 }
 
@@ -119,18 +154,27 @@ def save_results(jobs: list, results_summary: dict, grad_programs: list = None):
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # Save classified jobs as JSON (organized by role)
+    # Save classified jobs as JSON (organized by role, then by source)
     jobs_by_role = {}
     for job in jobs:
         role = job.get("role_category", "other")
         if role not in jobs_by_role:
-            jobs_by_role[role] = []
-        jobs_by_role[role].append(job)
+            jobs_by_role[role] = {
+                "ats": [],
+                "job_boards": [],
+            }
+
+        # Separate by source
+        if job.get("job_board_source"):
+            jobs_by_role[role]["job_boards"].append(job)
+        else:
+            jobs_by_role[role]["ats"].append(job)
 
     jobs_file = f"output/jobs_{timestamp}.json"
     with open(jobs_file, "w") as f:
         json.dump(jobs_by_role, f, indent=2, default=str)
     print(f"\n✓ Classified jobs saved to {jobs_file}")
+    print(f"   Structure: jobs_by_role[role_category][source (ats/job_boards)]")
 
     # Save graduate programs
     if grad_programs:
@@ -154,21 +198,24 @@ def print_summary(all_jobs: list, results_summary: dict):
     print("FETCH & CLASSIFICATION SUMMARY")
     print("=" * 80)
 
-    # Summary by region
+    # Summary by region (ATS + Job Boards)
     by_region = {}
     for company_name, result in results_summary.items():
         region = result.get("region", "other")
         if region not in by_region:
-            by_region[region] = {"companies": 0, "jobs": 0}
+            by_region[region] = {"companies": 0, "ats_jobs": 0, "board_jobs": 0, "classified": 0}
 
         by_region[region]["companies"] += 1
         if result["status"] == "success":
-            by_region[region]["jobs"] += result.get("classified_jobs", 0)
+            by_region[region]["ats_jobs"] += result.get("ats_jobs", 0)
+            by_region[region]["board_jobs"] += result.get("board_jobs", 0)
+            by_region[region]["classified"] += result.get("total_classified", 0)
 
     for region in ["europe", "north_america", "other"]:
         if region in by_region:
             data = by_region[region]
-            print(f"\n{region.upper().replace('_', ' ')}: {data['companies']} companies, {data['jobs']} qualified jobs")
+            print(f"\n{region.upper().replace('_', ' ')}: {data['companies']} companies")
+            print(f"  ATS: {data['ats_jobs']} jobs | Job Boards: {data['board_jobs']} jobs | Qualified: {data['classified']} roles")
 
     # Breakdown by role (priority order)
     print("\n" + "=" * 80)

@@ -16,11 +16,13 @@ ArgusJobs is a competitive hiring intelligence system that monitors public job p
 
 ### Phase 1: Discovery, Fetch & Classify (Current)
 - **discover.py** — Test Workday/Greenhouse/Lever board slugs for each company
-- **main.py** — Orchestrate fetching, classify jobs by role, find graduate programs
-- **config.py** — Companies (by region), role definitions, graduate program registry
+- **main.py** — Orchestrate dual-source fetching (ATS + job boards), classify jobs by role, find graduate programs
+- **config.py** — Companies (by region), role definitions, graduate program registry, job board config
 - **role_classifier.py** — Tag jobs (Product/Strategy/AI/Ops/Business), exclude engineering
 - **grad_program_finder.py** — Search for & track graduate programs, MBA programs
-- **fetchers/** — Modular scrapers (Workday, Greenhouse, Lever, Adzuna)
+- **fetchers/** — Modular scrapers:
+  - **ats/** — Workday, Greenhouse, Lever, Adzuna (company careers sites)
+  - **job_boards/** — Indeed, Glassdoor, ZipRecruiter (via Adzuna aggregation)
 
 ### Phase 2: Deduplication & Parsing (Planned)
 - SQLite database tracking jobs over time
@@ -58,14 +60,15 @@ ArgusJobs is a competitive hiring intelligence system that monitors public job p
 
 | File | Purpose |
 |------|---------|
-| `config.py` | Companies (by region), ATS types, role definitions, grad program registry |
+| `config.py` | Companies (by region), ATS types, role definitions, grad registry, job board config |
 | `role_classifier.py` | Classify jobs (Product/Strategy/AI/Ops), exclude engineering roles |
 | `grad_program_finder.py` | Search for graduate programs, MBA programs across companies |
 | `discover.py` | Test Workday/Greenhouse/Lever slug variants |
-| `main.py` | Orchestrate fetching, classify, find grad programs, organize by role |
+| `main.py` | Orchestrate dual-source fetching (ATS + boards), classify, organize by role |
 | `fetchers/workday.py` | Workday board scraper (most consulting firms) |
 | `fetchers/greenhouse.py` | Greenhouse public API (SAP, Spotify) |
 | `fetchers/adzuna.py` | Adzuna aggregator (fallback for custom portals) |
+| `fetchers/job_boards.py` | Indeed, Glassdoor, ZipRecruiter fetchers (via Adzuna) |
 
 ---
 

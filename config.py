@@ -216,6 +216,26 @@ GRAD_PROGRAM_SEARCH = {
 }
 
 # ============================================================================
+# JOB BOARD SEARCH
+# ============================================================================
+
+# Which job boards to search (Indeed, Glassdoor, ZipRecruiter via Adzuna)
+ENABLED_JOB_BOARDS = [
+    "indeed",
+    "glassdoor",
+    "ziprecruiter",
+]
+
+# Role-specific search filters for job boards (optional)
+JOB_BOARD_ROLE_FILTERS = {
+    "product": "product manager",
+    "strategy": "strategy consultant",
+    "ai": "ai product machine learning",
+    "operations": "operations program manager",
+    "business": "business analyst",
+}
+
+# ============================================================================
 # FETCHER CONFIGURATION
 # ============================================================================
 

@@ -4,11 +4,12 @@ Monitor product, strategy, and AI hiring signals from competitors across Europe 
 
 ## Features
 
+✅ **Dual-source job collection** — Company ATS systems + job boards (Indeed, Glassdoor, ZipRecruiter)  
 ✅ **Role-based classification** — Filter for Product/Strategy/AI roles (exclude heavy engineering)  
 ✅ **European tech focus** — SAP, Siemens, Spotify, Zalando, and European consultants  
 ✅ **Graduate program registry** — Track Siemens grad hiring, MBA programs, leadership development  
 ✅ **Multi-ATS support** — Workday, Greenhouse, Lever, Adzuna aggregator  
-✅ **Organized by role** — Results prioritized: Product → Strategy → AI → Operations → Business  
+✅ **Organized by role & source** — Results: Product → Strategy → AI → Operations, split by ATS vs job boards  
 
 ## Quick Start
 
@@ -30,9 +31,23 @@ python main.py
 ```
 
 Results:
-- `output/jobs_*.json` — Jobs organized by role category
+- `output/jobs_*.json` — Jobs organized by role, split by source (ATS vs job boards)
 - `output/grad_programs_*.json` — Graduate & MBA program registry
-- `output/summary_*.json` — Fetch statistics
+- `output/summary_*.json` — Fetch statistics (ATS jobs + board jobs counted separately)
+
+**Output structure in jobs_*.json:**
+```json
+{
+  "product": {
+    "ats": [...company careers site jobs...],
+    "job_boards": [...Indeed, Glassdoor, ZipRecruiter jobs...]
+  },
+  "strategy": {
+    "ats": [...],
+    "job_boards": [...]
+  }
+}
+```
 
 ---
 
@@ -62,12 +77,20 @@ Results:
 | A.T. Kearney | Workday | Consulting |
 | Oliver Wyman | Workday | Consulting |
 
-### Supported ATS Platforms
+### Supported Data Sources
 
+**Company ATS Systems:**
 - **Workday** — Most common for consulting & large enterprises
 - **Greenhouse** — Public API, used by tech companies (SAP, Spotify)
 - **Lever** — Public API, ready to integrate
 - **Adzuna** — Aggregator fallback for custom/unknown portals
+
+**Job Boards (Aggregated):**
+- **Indeed** — Largest job board, most postings
+- **Glassdoor** — Company insights + job postings
+- **ZipRecruiter** — Recruiter-sourced jobs
+
+All job board data sourced via Adzuna API (requires free API key)
 
 ### Role Categories (Output Priority Order)
 
