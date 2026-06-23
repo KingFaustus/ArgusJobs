@@ -2,14 +2,17 @@
 ArgusJobs - Competitive hiring analysis system
 
 Phase 1: Fetch job postings from all configured companies across their ATS platforms.
+Expanded: Role classification, graduate program registry, European tech focus.
 """
 
 import json
 import os
 from datetime import datetime
 from pathlib import Path
-from config import COMPANIES
+from config import COMPANIES, ROLE_PRIORITY
 from fetchers import WorkdayFetcher, AdzunaFetcher, GreenhouseFetcher, LeverFetcher
+from role_classifier import RoleClassifier
+from grad_program_finder import GradProgramFinder
 
 
 def get_fetcher(company_key: str, company_config: dict):
@@ -42,90 +45,170 @@ def get_fetcher(company_key: str, company_config: dict):
 
 
 def fetch_all_jobs():
-    """Fetch jobs from all configured companies."""
+    """Fetch jobs from all configured companies and classify by role."""
     all_jobs = []
     results_summary = {}
+    classifier = RoleClassifier()
 
     print("\n" + "=" * 80)
-    print("FETCHING JOBS FROM ALL CONFIGURED COMPANIES")
+    print("FETCHING & CLASSIFYING JOBS FROM ALL COMPANIES")
     print("=" * 80)
 
+    # Organize by region (European first, then North American)
+    by_region = {}
     for company_key, company_config in COMPANIES.items():
-        company_name = company_config["name"]
-        ats_type = company_config.get("ats")
+        region = company_config.get("region", "other")
+        if region not in by_region:
+            by_region[region] = []
+        by_region[region].append((company_key, company_config))
 
-        print(f"\n🔍 {company_name} ({ats_type})")
-        print("-" * 60)
+    region_order = ["europe", "north_america", "other"]
 
-        fetcher = get_fetcher(company_key, company_config)
-        if not fetcher:
-            print(f"⚠️  No fetcher configured for {company_name}")
-            results_summary[company_name] = {"status": "skipped", "count": 0}
+    for region in region_order:
+        if region not in by_region:
             continue
 
-        try:
-            jobs = fetcher.fetch_jobs()
-            all_jobs.extend(jobs)
-            print(f"✓ Fetched {len(jobs)} jobs")
-            results_summary[company_name] = {"status": "success", "count": len(jobs)}
+        print(f"\n🌍 {region.upper().replace('_', ' ')}")
+        print("-" * 80)
 
-        except Exception as e:
-            print(f"✗ Error: {e}")
-            results_summary[company_name] = {"status": "error", "count": 0}
+        for company_key, company_config in by_region[region]:
+            company_name = company_config["name"]
+            ats_type = company_config.get("ats")
+
+            print(f"  🔍 {company_name:40} ({ats_type})")
+
+            fetcher = get_fetcher(company_key, company_config)
+            if not fetcher:
+                print(f"     ⚠️  No fetcher configured")
+                results_summary[company_name] = {
+                    "status": "skipped",
+                    "count": 0,
+                    "region": region,
+                }
+                continue
+
+            try:
+                jobs = fetcher.fetch_jobs()
+
+                # Classify and filter jobs by role
+                classified_jobs = []
+                for job in jobs:
+                    tagged_job = classifier.tag_job(job)
+                    if classifier.should_include_job(tagged_job):
+                        classified_jobs.append(tagged_job)
+
+                all_jobs.extend(classified_jobs)
+                print(f"     ✓ Fetched {len(jobs)} jobs ({len(classified_jobs)} matching roles)")
+                results_summary[company_name] = {
+                    "status": "success",
+                    "total_jobs": len(jobs),
+                    "classified_jobs": len(classified_jobs),
+                    "region": region,
+                }
+
+            except Exception as e:
+                print(f"     ✗ Error: {e}")
+                results_summary[company_name] = {"status": "error", "count": 0, "region": region}
 
     return all_jobs, results_summary
 
 
-def save_results(jobs: list, results_summary: dict):
-    """Save fetched jobs to output directory."""
+def save_results(jobs: list, results_summary: dict, grad_programs: list = None):
+    """Save fetched jobs and graduate programs to output directory."""
     os.makedirs("output", exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # Save raw jobs as JSON
+    # Save classified jobs as JSON (organized by role)
+    jobs_by_role = {}
+    for job in jobs:
+        role = job.get("role_category", "other")
+        if role not in jobs_by_role:
+            jobs_by_role[role] = []
+        jobs_by_role[role].append(job)
+
     jobs_file = f"output/jobs_{timestamp}.json"
     with open(jobs_file, "w") as f:
-        json.dump(jobs, f, indent=2, default=str)
-    print(f"\n✓ Jobs saved to {jobs_file}")
+        json.dump(jobs_by_role, f, indent=2, default=str)
+    print(f"\n✓ Classified jobs saved to {jobs_file}")
 
-    # Save summary report
+    # Save graduate programs
+    if grad_programs:
+        grad_file = f"output/grad_programs_{timestamp}.json"
+        with open(grad_file, "w") as f:
+            json.dump(grad_programs, f, indent=2, default=str)
+        print(f"✓ Graduate programs saved to {grad_file}")
+
+    # Save fetch summary
     summary_file = f"output/summary_{timestamp}.json"
     with open(summary_file, "w") as f:
         json.dump(results_summary, f, indent=2)
-    print(f"✓ Summary saved to {summary_file}")
+    print(f"✓ Fetch summary saved to {summary_file}")
 
     return jobs_file
 
 
 def print_summary(all_jobs: list, results_summary: dict):
-    """Print human-readable summary."""
+    """Print human-readable summary organized by role and region."""
     print("\n" + "=" * 80)
-    print("FETCH SUMMARY")
+    print("FETCH & CLASSIFICATION SUMMARY")
     print("=" * 80)
 
+    # Summary by region
+    by_region = {}
     for company_name, result in results_summary.items():
-        status = result["status"]
-        count = result["count"]
-        symbol = "✓" if status == "success" else "⚠️ " if status == "skipped" else "✗"
-        print(f"{symbol} {company_name:30} {count:3} jobs ({status})")
+        region = result.get("region", "other")
+        if region not in by_region:
+            by_region[region] = {"companies": 0, "jobs": 0}
+
+        by_region[region]["companies"] += 1
+        if result["status"] == "success":
+            by_region[region]["jobs"] += result.get("classified_jobs", 0)
+
+    for region in ["europe", "north_america", "other"]:
+        if region in by_region:
+            data = by_region[region]
+            print(f"\n{region.upper().replace('_', ' ')}: {data['companies']} companies, {data['jobs']} qualified jobs")
+
+    # Breakdown by role (priority order)
+    print("\n" + "=" * 80)
+    print("📊 JOBS BY ROLE CATEGORY (Priority Order)")
+    print("=" * 80)
+
+    by_role = {}
+    for job in all_jobs:
+        role = job.get("role_category", "other")
+        if role not in by_role:
+            by_role[role] = []
+        by_role[role].append(job)
+
+    total_classified = 0
+    for role in ROLE_PRIORITY:
+        if role in by_role:
+            count = len(by_role[role])
+            total_classified += count
+            print(f"  {role.upper():20} {count:3} jobs")
 
     print("-" * 80)
-    total_jobs = sum(r["count"] for r in results_summary.values())
-    print(f"{'TOTAL':30} {total_jobs:3} jobs")
+    print(f"  {'TOTAL':20} {total_classified:3} jobs")
 
-    if total_jobs > 0:
-        print(f"\n📊 Job breakdown by company:")
+    # Breakdown by company
+    if total_classified > 0:
+        print("\n📍 JOBS BY COMPANY (Top Contributors)")
+        print("-" * 80)
         by_company = {}
         for job in all_jobs:
             company = job.get("company", "Unknown")
             by_company[company] = by_company.get(company, 0) + 1
 
-        for company, count in sorted(by_company.items(), key=lambda x: x[1], reverse=True):
-            print(f"   {company:30} {count:3} jobs")
+        for company, count in sorted(by_company.items(), key=lambda x: x[1], reverse=True)[:15]:
+            print(f"   {company:40} {count:3} jobs")
 
 
 def main():
-    print("\n🚀 ArgusJobs - Phase 1: Job Discovery")
+    print("\n🚀 ArgusJobs - Competitive Hiring Analysis")
+    print("=" * 80)
+    print("Phase 1: Fetch & Classify | European Tech/Consulting Priority")
     print("=" * 80)
 
     # Check for required configuration
@@ -136,34 +219,47 @@ def main():
     ]
 
     if unconfigured:
-        print("\n⚠️  WARNING: Some Workday companies are not yet configured")
+        print("\n⚠️  WARNING: Some Workday companies not configured")
         print("\nRun: python discover.py")
-        print("\nThen update config.py with the correct workday_slug values.\n")
+        print("Then update config.py with correct workday_slug values.\n")
 
-    # Fetch jobs
+    # Fetch and classify jobs
+    print("\n[1/3] FETCHING & CLASSIFYING JOBS")
     all_jobs, results_summary = fetch_all_jobs()
 
+    # Find graduate programs
+    print("\n[2/3] SEARCHING FOR GRADUATE & MBA PROGRAMS")
+    print("-" * 80)
+    grad_finder = GradProgramFinder()
+    grad_programs = grad_finder.find_programs()
+    grad_registry = grad_finder.format_registry(grad_programs)
+
     # Print results
+    print("\n[3/3] GENERATING SUMMARY")
     print_summary(all_jobs, results_summary)
+    print(grad_registry)
 
     # Save to files
-    if all_jobs:
-        save_results(all_jobs, results_summary)
+    if all_jobs or grad_programs:
+        save_results(all_jobs, results_summary, grad_programs)
 
     print("\n" + "=" * 80)
     print("NEXT STEPS")
     print("=" * 80)
-    print("""
+    print(f"""
+Results saved with {len(all_jobs)} classified jobs + {len(grad_programs)} programs
+
 Phase 2 (coming soon):
   ✓ SQLite database for job deduplication
-  ✓ Parse job descriptions for key requirements
-  ✓ Salary range extraction and normalization
-  ✓ Hiring velocity analysis (jobs posted per week)
+  ✓ Parse descriptions for key requirements
+  ✓ Salary normalization across regions
+  ✓ Hiring velocity analysis (jobs/week)
 
 To continue:
-  1. Verify all companies are configured in config.py
-  2. Run `python main.py` to fetch and save jobs
-  3. Review output/jobs_*.json for raw data
+  1. Review output/jobs_*.json (classified by role)
+  2. Check output/grad_programs_*.json (registry)
+  3. Configure remaining European companies in config.py
+  4. Set ADZUNA_APP_ID/KEY for custom portal fallback
     """)
 
 

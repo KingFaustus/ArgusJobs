@@ -2,45 +2,55 @@
 
 ## Overview
 
-ArgusJobs is a competitive hiring intelligence system that monitors public job postings from consulting firms (McKinsey, BCG, Bain, Deloitte, etc.) across their various ATS platforms.
+ArgusJobs is a competitive hiring intelligence system that monitors public job postings from consulting firms, European tech companies, and global enterprises.
 
-**Goal**: Identify hiring signals, demand shifts, and skill requirements by analyzing when/where/how these firms are hiring.
+**Goal**: Identify hiring signals, demand shifts, and talent strategies by analyzing:
+- Product/Strategy/AI hiring (exclude heavy engineering)
+- European tech hiring first (SAP, Siemens, Spotify, Zalando)
+- Graduate program trends (Siemens, MBA programs)
+- Regional hiring velocity and patterns
 
 ---
 
 ## Architecture
 
-### Phase 1: Discovery & Fetch (Current)
-- **discover.py** — Test which Workday/Greenhouse/Lever board slugs actually exist for each company
-- **main.py** — Orchestrate fetching from all configured ATS platforms
-- **config.py** — Company metadata and board configurations
-- **fetchers/** — Modular scrapers for each ATS platform
+### Phase 1: Discovery, Fetch & Classify (Current)
+- **discover.py** — Test Workday/Greenhouse/Lever board slugs for each company
+- **main.py** — Orchestrate fetching, classify jobs by role, find graduate programs
+- **config.py** — Companies (by region), role definitions, graduate program registry
+- **role_classifier.py** — Tag jobs (Product/Strategy/AI/Ops/Business), exclude engineering
+- **grad_program_finder.py** — Search for & track graduate programs, MBA programs
+- **fetchers/** — Modular scrapers (Workday, Greenhouse, Lever, Adzuna)
 
 ### Phase 2: Deduplication & Parsing (Planned)
-- SQLite database to track jobs over time
-- Duplicate detection (same job posted multiple times/locations)
+- SQLite database tracking jobs over time
+- Duplicate detection (same role posted multiple times/regions)
 - Extract key fields: required skills, experience level, compensation bands
 
-### Phase 3: Analysis (Planned)
-- Salary normalization across locations/levels
-- Hiring velocity trends (jobs/week by company)
-- Skill demand heatmaps
-- Seniority level shift analysis
+### Phase 3: Regional Analysis (Planned)
+- Salary normalization (convert to USD by region/role)
+- Hiring velocity by region (jobs/week trend)
+- Skill demand heatmaps (which regions hiring for what roles)
+- Seniority shift analysis (junior vs senior hiring trends)
 
 ---
 
 ## Current Status
 
-### What Works
-- ✓ Config structure for all 8 companies
-- ✓ Workday, Greenhouse, Lever, Adzuna fetchers (scaffolding complete)
-- ✓ discover.py tests slug variations automatically
-- ✓ main.py orchestrates fetching and saves JSON output
+### What Works ✓
+- ✓ Config for 14 companies (6 European + 8 North American)
+- ✓ Role classification (Product/Strategy/AI/Ops/Business, excludes engineering)
+- ✓ Graduate program registry & search
+- ✓ Fetchers: Workday, Greenhouse, Lever, Adzuna (scaffolding complete)
+- ✓ discover.py auto-tests slug variations
+- ✓ main.py organizes output by role, regional priority
 
-### Blockers / In Progress
-- **Workday slugs** — Need to run `discover.py` and confirm which slugs actually work (e.g., "bcg" vs "bcg-careers" vs "careers-bcg")
-- **Greenhouse/Lever** — No companies currently configured; these platforms ready for integration once board tokens/IDs discovered
-- **Custom portals** — McKinsey, Accenture, EY need either web scraping or Adzuna fallback
+### Blockers / Next Steps
+- **European companies** — Verify Greenhouse/Lever board tokens exist for SAP, Spotify
+- **Workday slugs** — Run discover.py to confirm: "bcg" vs "bcg-careers" etc.
+- **Custom portals** — SAP, Siemens, Zalando may need Selenium for JS-rendered boards
+- **Grad programs** — Adzuna search works but needs API credentials for scale
+- **Media/Studios** — Not yet added (Netflix, Disney, Warner Bros — Phase 2+)
 
 ---
 
@@ -48,10 +58,13 @@ ArgusJobs is a competitive hiring intelligence system that monitors public job p
 
 | File | Purpose |
 |------|---------|
-| `config.py` | Company list, ATS types, board slugs (update this after discover.py runs) |
-| `discover.py` | Test all slug variants, print working URLs |
-| `main.py` | Fetch from all configured companies, save to JSON |
-| `fetchers/workday.py` | Workday board scraper (most used) |
+| `config.py` | Companies (by region), ATS types, role definitions, grad program registry |
+| `role_classifier.py` | Classify jobs (Product/Strategy/AI/Ops), exclude engineering roles |
+| `grad_program_finder.py` | Search for graduate programs, MBA programs across companies |
+| `discover.py` | Test Workday/Greenhouse/Lever slug variants |
+| `main.py` | Orchestrate fetching, classify, find grad programs, organize by role |
+| `fetchers/workday.py` | Workday board scraper (most consulting firms) |
+| `fetchers/greenhouse.py` | Greenhouse public API (SAP, Spotify) |
 | `fetchers/adzuna.py` | Adzuna aggregator (fallback for custom portals) |
 
 ---
@@ -65,12 +78,32 @@ ArgusJobs is a competitive hiring intelligence system that monitors public job p
 
 ---
 
-## Notes for Future Work
+## Design Notes
 
-- Workday URLs follow pattern: `https://{slug}.wd1.myworkdayjobs.com/en-US/jobs`
-- Many Workday boards paginate via JavaScript (may need Selenium for full scrape later)
-- Adzuna requires API credentials (free tier available)
-- Consider rate limiting if scaling to more companies
+### Role Classification
+- Keyword-based matching on job title + description
+- Confidence scoring (multiple matches = higher score)
+- Excludes: backend, frontend, DevOps, infrastructure, engineer, developer
+- Fallback: jobs without a role are marked as "other"
+
+### Graduate Programs
+- Known programs: hardcoded registry (Siemens Grad, SAP YP, BCG Early Careers)
+- Auto-discovery: Adzuna search for "graduate program", "MBA", "internship" terms
+- Results de-duplicated and grouped by company
+
+### Output Structure
+```
+output/
+├── jobs_YYYYMMDD_HHMMSS.json  # Jobs organized by role category
+├── grad_programs_*.json       # Graduate & MBA program registry
+└── summary_*.json            # Fetch statistics
+```
+
+### Expansion Roadmap
+1. **Media/Studios** (Phase 2) — Netflix, Disney, Warner Bros, Apple TV+, Amazon Studios
+2. **More European** (Phase 2) — Zalando, SoundCloud, Checkout.com
+3. **Selenium support** (Phase 3) — JavaScript-rendered boards (Siemens, Zalando)
+4. **Database tracking** (Phase 3) — SQLite deduplication, historical trends
 
 ---
 

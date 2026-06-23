@@ -1,77 +1,119 @@
 # ArgusJobs — Competitive Hiring Analysis
 
-Track hiring signals from your competitors by monitoring their public job postings across multiple ATS platforms.
+Monitor product, strategy, and AI hiring signals from competitors across Europe and North America. Track graduate programs and MBA hiring separately.
+
+## Features
+
+✅ **Role-based classification** — Filter for Product/Strategy/AI roles (exclude heavy engineering)  
+✅ **European tech focus** — SAP, Siemens, Spotify, Zalando, and European consultants  
+✅ **Graduate program registry** — Track Siemens grad hiring, MBA programs, leadership development  
+✅ **Multi-ATS support** — Workday, Greenhouse, Lever, Adzuna aggregator  
+✅ **Organized by role** — Results prioritized: Product → Strategy → AI → Operations → Business  
 
 ## Quick Start
 
 ### Setup
 ```bash
-# Clone and install
-git clone <repo>
 cd ArgusJobs
 pip install -r requirements.txt
 ```
 
-### Phase 1: Discover & Fetch
+### Run Phase 1: Fetch & Classify
 ```bash
-# Step 1: Find correct ATS board slugs
+# Step 1: Discover correct Workday board slugs
 python discover.py
 
-# Update config.py with working slugs, then:
+# Update config.py with confirmed slugs, then:
 
-# Step 2: Fetch jobs
+# Step 2: Fetch & classify all jobs, find grad programs
 python main.py
 ```
 
-Results saved to `output/jobs_*.json`.
+Results:
+- `output/jobs_*.json` — Jobs organized by role category
+- `output/grad_programs_*.json` — Graduate & MBA program registry
+- `output/summary_*.json` — Fetch statistics
 
 ---
 
-## Supported Platforms
+## Supported Companies
 
-### Currently Configured (8 firms)
+### European Tech & Consulting (Priority 1)
 
-| Company | ATS | Status |
-|---------|-----|--------|
-| McKinsey | Custom portal | Discovery phase |
-| BCG | Workday | Needs slug verification |
-| Bain | Workday | Needs slug verification |
-| Deloitte | Workday | Needs slug verification |
-| Accenture | Custom/SAP | Discovery phase |
-| EY-Parthenon | Custom portal | Adzuna fallback |
-| A.T. Kearney | Workday | Needs slug verification |
-| Oliver Wyman | Workday | Needs slug verification |
+| Company | Country | ATS | Type |
+|---------|---------|-----|------|
+| SAP | Germany | Greenhouse | Tech |
+| Siemens | Germany | Custom | Tech (has grad program) |
+| Spotify | Sweden | Greenhouse | Tech |
+| Zalando | Germany | Adzuna | Tech |
+| McKinsey Europe | Multiple | Adzuna | Consulting |
+| Bain Europe | Multiple | Workday | Consulting |
 
-### Fetchers Available
+### North American Consulting (Original Set)
 
-- **Workday** — Most common for consulting firms
-- **Greenhouse** — Public API, ready to integrate new companies
-- **Lever** — Public API, ready to integrate new companies
-- **Adzuna** — Aggregator fallback for custom portals
+| Company | ATS | Type |
+|---------|-----|------|
+| McKinsey USA | Adzuna | Consulting |
+| BCG | Workday | Consulting |
+| Bain | Workday | Consulting |
+| Deloitte | Workday | Consulting |
+| Accenture | Adzuna | Consulting |
+| EY | Adzuna | Consulting |
+| A.T. Kearney | Workday | Consulting |
+| Oliver Wyman | Workday | Consulting |
+
+### Supported ATS Platforms
+
+- **Workday** — Most common for consulting & large enterprises
+- **Greenhouse** — Public API, used by tech companies (SAP, Spotify)
+- **Lever** — Public API, ready to integrate
+- **Adzuna** — Aggregator fallback for custom/unknown portals
+
+### Role Categories (Output Priority Order)
+
+1. **Product** — Product Manager, PM, APM, Product Lead
+2. **Strategy** — Strategist, Strategy Lead, Consultant, Advisor
+3. **AI** — AI PM, AI Strategy, ML Product, Data Science (non-engineering)
+4. **Operations** — Program Manager, Project Manager, Operations Lead
+5. **Business** — Business Analyst, Analyst, Business Manager
+
+Heavy engineering roles (Backend, Frontend, DevOps, ML Engineer, etc.) are excluded.
 
 ---
 
 ## Configuration
 
-Edit `config.py` to:
-1. Update Workday slugs after running `discover.py`
-2. Add new companies
-3. Configure custom ATS platforms
+### In config.py:
 
-Example Workday URL structure:
+1. **Update Workday slugs** — Run `discover.py`, find working URLs, update config
+2. **Add Greenhouse/Lever tokens** — Found in company careers page HTML/JavaScript
+3. **Role filtering** — Customize `INCLUDE_ROLE_CATEGORIES` for your needs
+4. **Graduate programs** — Known programs registry auto-searches via Adzuna
+
+Example Workday URL:
 ```
 https://bcg.wd1.myworkdayjobs.com/en-US/jobs
-                 ^^^-- slug goes here
+                 ^^^-- slug here
+```
+
+### Environment Variables:
+
+```bash
+# For Adzuna fallback (custom portals)
+export ADZUNA_APP_ID="your_id"
+export ADZUNA_APP_KEY="your_key"
+# Free at: https://developer.adzuna.com/
 ```
 
 ---
 
 ## Roadmap
 
-- [ ] **Phase 1** ✓ Job discovery (current)
-- [ ] **Phase 2** SQLite deduplication & parsing
-- [ ] **Phase 3** Salary normalization & analysis
-- [ ] **Phase 4** Hiring velocity trends
+- [x] **Phase 1** — Job discovery, role classification, grad programs (current)
+- [ ] **Phase 2** — SQLite deduplication, skill extraction
+- [ ] **Phase 3** — Salary normalization across regions/roles
+- [ ] **Phase 4** — Hiring velocity trends (jobs/week), attrition signals
+- [ ] **Phase 5** — Media companies & studios (Netflix, Disney, etc.)
 
 ---
 
