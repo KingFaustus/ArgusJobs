@@ -13,6 +13,8 @@ from config import COMPANIES, ROLE_PRIORITY, ENABLED_JOB_BOARDS, JOB_BOARD_ROLE_
 from fetchers import WorkdayFetcher, AdzunaFetcher, GreenhouseFetcher, LeverFetcher, JobBoardAggregator
 from role_classifier import RoleClassifier
 from grad_program_finder import GradProgramFinder
+from database import JobDatabase
+from deadline_parser import DeadlineParser
 
 
 def get_fetcher(company_key: str, company_config: dict):
@@ -71,15 +73,20 @@ def fetch_from_job_boards(company_name: str, classifier: RoleClassifier) -> tupl
     return classified_jobs, len(all_board_jobs)
 
 
-def fetch_all_jobs():
+def fetch_all_jobs(db: JobDatabase = None):
     """Fetch jobs from all configured companies and classify by role."""
     all_jobs = []
     results_summary = {}
     classifier = RoleClassifier()
 
+    if not db:
+        db = JobDatabase()
+
     print("\n" + "=" * 80)
     print("FETCHING & CLASSIFYING JOBS FROM ALL COMPANIES")
     print("=" * 80)
+    print(f"Database: {db.db_path}")
+    print("-" * 80)
 
     # Organize by region (European first, then North American)
     by_region = {}
@@ -118,25 +125,53 @@ def fetch_all_jobs():
                 # Fetch from company ATS
                 ats_jobs = fetcher.fetch_jobs()
                 classified_ats = []
+                ats_new_count = 0
+
                 for job in ats_jobs:
+                    # Parse deadline from description
+                    job["deadline"] = DeadlineParser.extract_deadline(
+                        job.get("title", ""),
+                        job.get("description", "")
+                    )
+
                     tagged_job = classifier.tag_job(job)
                     if classifier.should_include_job(tagged_job):
                         classified_ats.append(tagged_job)
 
+                        # Store in database
+                        is_new, job_id = db.insert_or_update_job(tagged_job)
+                        if is_new:
+                            ats_new_count += 1
+
                 # Fetch from job boards (Indeed, Glassdoor, ZipRecruiter)
                 classified_boards, total_board_jobs = fetch_from_job_boards(company_name, classifier)
+                board_new_count = 0
+
+                for job in classified_boards:
+                    # Parse deadline
+                    job["deadline"] = DeadlineParser.extract_deadline(
+                        job.get("title", ""),
+                        job.get("description", "")
+                    )
+
+                    is_new, job_id = db.insert_or_update_job(job)
+                    if is_new:
+                        board_new_count += 1
 
                 # Combine all jobs
                 classified_jobs = classified_ats + classified_boards
                 all_jobs.extend(classified_jobs)
 
-                print(f"     ✓ ATS: {len(ats_jobs)} ({len(classified_ats)} roles) | Boards: {total_board_jobs} ({len(classified_boards)} roles)")
+                print(f"     ✓ ATS: {len(ats_jobs)} ({len(classified_ats)} roles, {ats_new_count} new)")
+                print(f"     ✓ Boards: {total_board_jobs} ({len(classified_boards)} roles, {board_new_count} new)")
                 results_summary[company_name] = {
                     "status": "success",
                     "ats_jobs": len(ats_jobs),
                     "ats_classified": len(classified_ats),
+                    "ats_new": ats_new_count,
                     "board_jobs": total_board_jobs,
                     "board_classified": len(classified_boards),
+                    "board_new": board_new_count,
                     "total_classified": len(classified_jobs),
                     "region": region,
                 }
@@ -255,8 +290,11 @@ def print_summary(all_jobs: list, results_summary: dict):
 def main():
     print("\n🚀 ArgusJobs - Competitive Hiring Analysis")
     print("=" * 80)
-    print("Phase 1: Fetch & Classify | European Tech/Consulting Priority")
+    print("Phase 1: Fetch & Classify | Database Storage | Deadline Tracking")
     print("=" * 80)
+
+    # Initialize database
+    db = JobDatabase()
 
     # Check for required configuration
     workday_companies = [c for c in COMPANIES.values() if c.get("ats") == "workday"]
@@ -271,8 +309,8 @@ def main():
         print("Then update config.py with correct workday_slug values.\n")
 
     # Fetch and classify jobs
-    print("\n[1/3] FETCHING & CLASSIFYING JOBS")
-    all_jobs, results_summary = fetch_all_jobs()
+    print("\n[1/3] FETCHING & CLASSIFYING JOBS (Storing in database)")
+    all_jobs, results_summary = fetch_all_jobs(db)
 
     # Find graduate programs
     print("\n[2/3] SEARCHING FOR GRADUATE & MBA PROGRAMS")
@@ -286,28 +324,59 @@ def main():
     print_summary(all_jobs, results_summary)
     print(grad_registry)
 
+    # Show deadline warnings
+    deadline_warnings = db.get_deadline_warnings()
+    if deadline_warnings:
+        print("\n" + "=" * 80)
+        print("⏰ DEADLINE WARNINGS")
+        print("=" * 80)
+        for warning in deadline_warnings[:5]:
+            print(f"  • {warning['company']} - {warning['title']}")
+            print(f"    {DeadlineParser.format_deadline_tag(warning.get('deadline'))}")
+
     # Save to files
     if all_jobs or grad_programs:
         save_results(all_jobs, results_summary, grad_programs)
+
+    # Show database stats
+    db_stats = db.get_stats()
+    print("\n" + "=" * 80)
+    print("💾 DATABASE")
+    print("=" * 80)
+    print(f"Total jobs in database: {db_stats['total_jobs']}")
+    print(f"Jobs with deadlines: {db_stats['deadline_warnings']}")
+    print(f"Already applied: {db_stats['applied']}")
+
+    # Close database
+    db.close()
 
     print("\n" + "=" * 80)
     print("NEXT STEPS")
     print("=" * 80)
     print(f"""
-Results saved with {len(all_jobs)} classified jobs + {len(grad_programs)} programs
+✅ Fetched & stored {db_stats['total_jobs']} jobs in database
 
-Phase 2 (coming soon):
-  ✓ SQLite database for job deduplication
-  ✓ Parse descriptions for key requirements
-  ✓ Salary normalization across regions
-  ✓ Hiring velocity analysis (jobs/week)
+View your jobs:
+  python view.py
 
-To continue:
-  1. Review output/jobs_*.json (classified by role)
-  2. Check output/grad_programs_*.json (registry)
-  3. Configure remaining European companies in config.py
-  4. Set ADZUNA_APP_ID/KEY for custom portal fallback
+Features:
+  • Track which jobs you've applied to (mark applied)
+  • View deadline warnings (urgent, missed, upcoming)
+  • Filter by role (product, strategy, ai, etc)
+  • See application status for each job
+
+Run:
+  python view.py
+  > stats              # Show summary stats
+  > new                # Show new jobs (not applied)
+  > deadlines          # Show deadline warnings
+  > role product       # Show all product manager roles
+  > applied            # Show jobs you've applied to
     """)
+
+    if unconfigured:
+        print("\n⚠️  Still need to configure Workday slugs:")
+        print("  python discover.py")
 
 
 if __name__ == "__main__":

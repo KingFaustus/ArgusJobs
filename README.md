@@ -4,12 +4,14 @@ Monitor product, strategy, and AI hiring signals from competitors across Europe 
 
 ## Features
 
-✅ **Dual-source job collection** — Company ATS systems + job boards (Indeed, Glassdoor, ZipRecruiter)  
+✅ **Dual-source job collection** — Company ATS + job boards (Indeed, Glassdoor, ZipRecruiter)  
+✅ **Local SQLite database** — Store jobs once, avoid constant re-fetching  
+✅ **Application tracking** — Mark jobs as applied, track status & dates  
+✅ **Deadline tracking** — Auto-parse application deadlines, flag urgent/missed  
 ✅ **Role-based classification** — Filter for Product/Strategy/AI roles (exclude heavy engineering)  
 ✅ **European tech focus** — SAP, Siemens, Spotify, Zalando, and European consultants  
-✅ **Graduate program registry** — Track Siemens grad hiring, MBA programs, leadership development  
-✅ **Multi-ATS support** — Workday, Greenhouse, Lever, Adzuna aggregator  
-✅ **Organized by role & source** — Results: Product → Strategy → AI → Operations, split by ATS vs job boards  
+✅ **Graduate program registry** — Track Siemens grad hiring, MBA programs  
+✅ **Interactive CLI** — Browse, filter, and manage your job list  
 
 ## Quick Start
 
@@ -19,35 +21,61 @@ cd ArgusJobs
 pip install -r requirements.txt
 ```
 
-### Run Phase 1: Fetch & Classify
+### Workflow
+
+**Step 1: Configure & discover ATS boards**
 ```bash
-# Step 1: Discover correct Workday board slugs
 python discover.py
+# Update config.py with working Workday/Greenhouse/Lever slugs
+```
 
-# Update config.py with confirmed slugs, then:
-
-# Step 2: Fetch & classify all jobs, find grad programs
+**Step 2: Fetch & store all jobs**
+```bash
 python main.py
+# Fetches from company ATS + job boards
+# Stores in local SQLite database (jobs.db)
+# Parses deadlines & detects warnings
 ```
 
-Results:
-- `output/jobs_*.json` — Jobs organized by role, split by source (ATS vs job boards)
-- `output/grad_programs_*.json` — Graduate & MBA program registry
-- `output/summary_*.json` — Fetch statistics (ATS jobs + board jobs counted separately)
-
-**Output structure in jobs_*.json:**
-```json
-{
-  "product": {
-    "ats": [...company careers site jobs...],
-    "job_boards": [...Indeed, Glassdoor, ZipRecruiter jobs...]
-  },
-  "strategy": {
-    "ats": [...],
-    "job_boards": [...]
-  }
-}
+**Step 3: Browse & manage your jobs**
+```bash
+python view.py
 ```
+
+### Using the Database
+
+The database (`jobs.db`) stores:
+- **Jobs** — All fetched postings with role classification, salary, deadline
+- **Applications** — Track which jobs you've applied to & status
+- **Tags** — Deadline warnings (urgent, missed), custom tags
+- **Fetch history** — When we last fetched from each source
+
+### CLI Commands
+
+```bash
+# View & manage jobs
+python view.py
+
+# In the CLI:
+> stats              # Show job counts by role, deadline warnings
+> new                # Show jobs not yet applied to
+> new product        # Show new product manager jobs
+> applied            # Show jobs you've applied to
+> deadlines          # Show deadline warnings (urgent, missed)
+> role strategy      # Show all strategy roles
+> detail <job_id>    # Show full job details
+> mark <job_id>      # Mark job as applied
+```
+
+### Deadline Tracking
+
+Jobs automatically tagged:
+- 🟢 **deadline_ok** — 7+ days until deadline
+- 🟡 **deadline_soon** — 3-6 days until deadline  
+- 🔴 **deadline_urgent** — <3 days until deadline
+- ❌ **deadline_missed** — Deadline has passed
+
+Deadlines parsed from job descriptions (supports multiple formats).
 
 ---
 

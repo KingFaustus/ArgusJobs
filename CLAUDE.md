@@ -40,35 +40,49 @@ ArgusJobs is a competitive hiring intelligence system that monitors public job p
 ## Current Status
 
 ### What Works ✓
-- ✓ Config for 14 companies (6 European + 8 North American)
+- ✓ Dual-source fetching (ATS + Indeed/Glassdoor/ZipRecruiter)
+- ✓ SQLite database for job storage & deduplication
+- ✓ Application tracking (mark applied, track status)
+- ✓ Deadline parsing & warning tags
+- ✓ Interactive CLI (view.py) for browsing jobs
 - ✓ Role classification (Product/Strategy/AI/Ops/Business, excludes engineering)
 - ✓ Graduate program registry & search
-- ✓ Fetchers: Workday, Greenhouse, Lever, Adzuna (scaffolding complete)
-- ✓ discover.py auto-tests slug variations
-- ✓ main.py organizes output by role, regional priority
+- ✓ Config for 14 companies (6 European + 8 North American)
 
 ### Blockers / Next Steps
-- **European companies** — Verify Greenhouse/Lever board tokens exist for SAP, Spotify
+- **European companies** — Verify Greenhouse/Lever board tokens for SAP, Spotify
 - **Workday slugs** — Run discover.py to confirm: "bcg" vs "bcg-careers" etc.
-- **Custom portals** — SAP, Siemens, Zalando may need Selenium for JS-rendered boards
-- **Grad programs** — Adzuna search works but needs API credentials for scale
-- **Media/Studios** — Not yet added (Netflix, Disney, Warner Bros — Phase 2+)
+- **JS-rendered boards** — Siemens, Zalando may need Selenium for full scraping
+- **Deadline parsing** — Improving accuracy of deadline detection from descriptions
+- **UI expansion** — Could add web dashboard instead of just CLI
 
 ---
 
 ## Key Files
 
+**Fetching & Classification:**
 | File | Purpose |
 |------|---------|
 | `config.py` | Companies (by region), ATS types, role definitions, grad registry, job board config |
 | `role_classifier.py` | Classify jobs (Product/Strategy/AI/Ops), exclude engineering roles |
 | `grad_program_finder.py` | Search for graduate programs, MBA programs across companies |
 | `discover.py` | Test Workday/Greenhouse/Lever slug variants |
-| `main.py` | Orchestrate dual-source fetching (ATS + boards), classify, organize by role |
+| `main.py` | Orchestrate dual-source fetching, classify, store in DB |
+
+**Fetchers:**
+| File | Purpose |
+|------|---------|
 | `fetchers/workday.py` | Workday board scraper (most consulting firms) |
 | `fetchers/greenhouse.py` | Greenhouse public API (SAP, Spotify) |
 | `fetchers/adzuna.py` | Adzuna aggregator (fallback for custom portals) |
 | `fetchers/job_boards.py` | Indeed, Glassdoor, ZipRecruiter fetchers (via Adzuna) |
+
+**Database & Tracking:**
+| File | Purpose |
+|------|---------|
+| `database.py` | SQLite schema & operations (jobs, applications, tags, fetch history) |
+| `deadline_parser.py` | Parse deadlines from job descriptions, calculate warnings |
+| `view.py` | Interactive CLI for browsing & managing jobs |
 
 ---
 
