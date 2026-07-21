@@ -28,7 +28,7 @@ class GradProgramFinder:
         # Search each company
         for company_key, company_config in COMPANIES.items():
             company_name = company_config["name"]
-            print(f"  🎓 Searching {company_name} for grad programs...")
+            print(f"   Searching {company_name} for grad programs...")
 
             # Add known programs first
             if company_key in self.known_programs:
@@ -103,7 +103,7 @@ class GradProgramFinder:
         """Format programs as human-readable registry."""
         output = []
         output.append("\n" + "=" * 80)
-        output.append("🎓 GRADUATE & MBA PROGRAM REGISTRY")
+        output.append(" GRADUATE & MBA PROGRAM REGISTRY")
         output.append("=" * 80)
 
         # Group by company
@@ -128,11 +128,11 @@ class GradProgramFinder:
             matching_programs = [p for p in programs if p.get("program_type") == program_type]
 
             if matching_programs:
-                output.append(f"\n📌 {type_name}")
+                output.append(f"\n {type_name}")
                 output.append("-" * 80)
 
                 for prog in matching_programs:
-                    output.append(f"  • {prog['company']}: {prog['program_name']}")
+                    output.append(f"   {prog['company']}: {prog['program_name']}")
                     if prog.get("url"):
                         output.append(f"    {prog['url']}")
 

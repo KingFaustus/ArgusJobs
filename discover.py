@@ -22,7 +22,7 @@ def test_workday_slugs():
     }
 
     for key, company in workday_companies.items():
-        print(f"\n📍 {company['name']}")
+        print(f"\n {company['name']}")
         print("-" * 60)
 
         base_slug = company.get("workday_slug", key)
@@ -37,7 +37,7 @@ def test_workday_slugs():
             fetcher = WorkdayFetcher(slug, company["name"])
             is_accessible = fetcher.test_connection()
 
-            status = "✓ WORKING" if is_accessible else "✗ Not found"
+            status = " WORKING" if is_accessible else " Not found"
             print(f"  {slug:30} {status}")
 
         # Also test hyphenated variants
@@ -51,7 +51,7 @@ def test_workday_slugs():
             fetcher = WorkdayFetcher(slug, company["name"])
             is_accessible = fetcher.test_connection()
 
-            status = "✓ WORKING" if is_accessible else "✗ Not found"
+            status = " WORKING" if is_accessible else " Not found"
             print(f"  {slug:30} {status}")
 
 
@@ -78,7 +78,7 @@ def test_lever_boards():
 
 
 def main():
-    print("\n🔍 ArgusJobs Discovery Tool")
+    print("\n ArgusJobs Discovery Tool")
     print("Testing ATS platforms for all configured companies...\n")
 
     try:
@@ -90,9 +90,9 @@ def main():
         print("NEXT STEPS")
         print("=" * 80)
         print("""
-1. Review results above and note which slugs returned "✓ WORKING"
+1. Review results above and note which slugs returned " WORKING"
 2. Update config.py with confirmed workday_slug values
-3. For companies still showing "✗ Not found", check:
+3. For companies still showing " Not found", check:
    - The actual company careers URL
    - Try accessing the board directly in a browser
    - Look for alternative slug formats
@@ -103,10 +103,10 @@ def main():
         """)
 
     except KeyboardInterrupt:
-        print("\n\n⚠️  Discovery cancelled by user.")
+        print("\n\n  Discovery cancelled by user.")
         sys.exit(1)
     except Exception as e:
-        print(f"\n❌ Discovery failed: {e}")
+        print(f"\n Discovery failed: {e}")
         sys.exit(1)
 
 

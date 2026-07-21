@@ -24,7 +24,7 @@ def get_fetcher(company_key: str, company_config: dict):
     if ats_type == "workday":
         slug = company_config.get("workday_slug")
         if not slug:
-            print(f"⚠️  No workday_slug for {company_config['name']}. Update config.py.")
+            print(f"  No workday_slug for {company_config['name']}. Update config.py.")
             return None
         return WorkdayFetcher(slug, company_config["name"])
 
@@ -102,18 +102,18 @@ def fetch_all_jobs(db: JobDatabase = None):
         if region not in by_region:
             continue
 
-        print(f"\n🌍 {region.upper().replace('_', ' ')}")
+        print(f"\n {region.upper().replace('_', ' ')}")
         print("-" * 80)
 
         for company_key, company_config in by_region[region]:
             company_name = company_config["name"]
             ats_type = company_config.get("ats")
 
-            print(f"  🔍 {company_name:40} ({ats_type})")
+            print(f"   {company_name:40} ({ats_type})")
 
             fetcher = get_fetcher(company_key, company_config)
             if not fetcher:
-                print(f"     ⚠️  No fetcher configured")
+                print(f"       No fetcher configured")
                 results_summary[company_name] = {
                     "status": "skipped",
                     "count": 0,
@@ -162,8 +162,8 @@ def fetch_all_jobs(db: JobDatabase = None):
                 classified_jobs = classified_ats + classified_boards
                 all_jobs.extend(classified_jobs)
 
-                print(f"     ✓ ATS: {len(ats_jobs)} ({len(classified_ats)} roles, {ats_new_count} new)")
-                print(f"     ✓ Boards: {total_board_jobs} ({len(classified_boards)} roles, {board_new_count} new)")
+                print(f"      ATS: {len(ats_jobs)} ({len(classified_ats)} roles, {ats_new_count} new)")
+                print(f"      Boards: {total_board_jobs} ({len(classified_boards)} roles, {board_new_count} new)")
                 results_summary[company_name] = {
                     "status": "success",
                     "ats_jobs": len(ats_jobs),
@@ -177,7 +177,7 @@ def fetch_all_jobs(db: JobDatabase = None):
                 }
 
             except Exception as e:
-                print(f"     ✗ Error: {e}")
+                print(f"      Error: {e}")
                 results_summary[company_name] = {"status": "error", "count": 0, "region": region}
 
     return all_jobs, results_summary
@@ -208,7 +208,7 @@ def save_results(jobs: list, results_summary: dict, grad_programs: list = None):
     jobs_file = f"output/jobs_{timestamp}.json"
     with open(jobs_file, "w") as f:
         json.dump(jobs_by_role, f, indent=2, default=str)
-    print(f"\n✓ Classified jobs saved to {jobs_file}")
+    print(f"\n Classified jobs saved to {jobs_file}")
     print(f"   Structure: jobs_by_role[role_category][source (ats/job_boards)]")
 
     # Save graduate programs
@@ -216,13 +216,13 @@ def save_results(jobs: list, results_summary: dict, grad_programs: list = None):
         grad_file = f"output/grad_programs_{timestamp}.json"
         with open(grad_file, "w") as f:
             json.dump(grad_programs, f, indent=2, default=str)
-        print(f"✓ Graduate programs saved to {grad_file}")
+        print(f" Graduate programs saved to {grad_file}")
 
     # Save fetch summary
     summary_file = f"output/summary_{timestamp}.json"
     with open(summary_file, "w") as f:
         json.dump(results_summary, f, indent=2)
-    print(f"✓ Fetch summary saved to {summary_file}")
+    print(f" Fetch summary saved to {summary_file}")
 
     return jobs_file
 
@@ -254,7 +254,7 @@ def print_summary(all_jobs: list, results_summary: dict):
 
     # Breakdown by role (priority order)
     print("\n" + "=" * 80)
-    print("📊 JOBS BY ROLE CATEGORY (Priority Order)")
+    print(" JOBS BY ROLE CATEGORY (Priority Order)")
     print("=" * 80)
 
     by_role = {}
@@ -276,7 +276,7 @@ def print_summary(all_jobs: list, results_summary: dict):
 
     # Breakdown by company
     if total_classified > 0:
-        print("\n📍 JOBS BY COMPANY (Top Contributors)")
+        print("\n JOBS BY COMPANY (Top Contributors)")
         print("-" * 80)
         by_company = {}
         for job in all_jobs:
@@ -288,7 +288,7 @@ def print_summary(all_jobs: list, results_summary: dict):
 
 
 def main():
-    print("\n🚀 ArgusJobs - Competitive Hiring Analysis")
+    print("\n ArgusJobs - Competitive Hiring Analysis")
     print("=" * 80)
     print("Phase 1: Fetch & Classify | Database Storage | Deadline Tracking")
     print("=" * 80)
@@ -304,7 +304,7 @@ def main():
     ]
 
     if unconfigured:
-        print("\n⚠️  WARNING: Some Workday companies not configured")
+        print("\n  WARNING: Some Workday companies not configured")
         print("\nRun: python discover.py")
         print("Then update config.py with correct workday_slug values.\n")
 
@@ -328,10 +328,10 @@ def main():
     deadline_warnings = db.get_deadline_warnings()
     if deadline_warnings:
         print("\n" + "=" * 80)
-        print("⏰ DEADLINE WARNINGS")
+        print(" DEADLINE WARNINGS")
         print("=" * 80)
         for warning in deadline_warnings[:5]:
-            print(f"  • {warning['company']} - {warning['title']}")
+            print(f"   {warning['company']} - {warning['title']}")
             print(f"    {DeadlineParser.format_deadline_tag(warning.get('deadline'))}")
 
     # Save to files
@@ -341,7 +341,7 @@ def main():
     # Show database stats
     db_stats = db.get_stats()
     print("\n" + "=" * 80)
-    print("💾 DATABASE")
+    print(" DATABASE")
     print("=" * 80)
     print(f"Total jobs in database: {db_stats['total_jobs']}")
     print(f"Jobs with deadlines: {db_stats['deadline_warnings']}")
@@ -354,16 +354,16 @@ def main():
     print("NEXT STEPS")
     print("=" * 80)
     print(f"""
-✅ Fetched & stored {db_stats['total_jobs']} jobs in database
+ Fetched & stored {db_stats['total_jobs']} jobs in database
 
 View your jobs:
   python view.py
 
 Features:
-  • Track which jobs you've applied to (mark applied)
-  • View deadline warnings (urgent, missed, upcoming)
-  • Filter by role (product, strategy, ai, etc)
-  • See application status for each job
+   Track which jobs you've applied to (mark applied)
+   View deadline warnings (urgent, missed, upcoming)
+   Filter by role (product, strategy, ai, etc)
+   See application status for each job
 
 Run:
   python view.py
@@ -375,7 +375,7 @@ Run:
     """)
 
     if unconfigured:
-        print("\n⚠️  Still need to configure Workday slugs:")
+        print("\n  Still need to configure Workday slugs:")
         print("  python discover.py")
 
 

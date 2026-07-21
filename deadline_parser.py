@@ -174,20 +174,20 @@ class DeadlineParser:
     def format_deadline_tag(deadline: Optional[str]) -> str:
         """Format deadline as a readable tag."""
         if not deadline:
-            return "🔷 No deadline"
+            return " No deadline"
 
         status_info = DeadlineParser.get_deadline_status(deadline)
         status = status_info["status"]
 
         if status == "missed":
-            return f"❌ Deadline missed ({status_info['days_until']}d ago)"
+            return f" Deadline missed ({status_info['days_until']}d ago)"
         elif status == "urgent":
-            return f"🔴 URGENT: {status_info['deadline_str']}"
+            return f" URGENT: {status_info['deadline_str']}"
         elif status == "today":
-            return f"⚠️  Today!"
+            return f"  Today!"
         elif status == "upcoming":
-            return f"🟡 {status_info['deadline_str']}"
+            return f" {status_info['deadline_str']}"
         elif status == "rolling":
-            return f"🔷 Rolling deadline"
+            return f" Rolling deadline"
         else:
-            return f"❓ {deadline}"
+            return f" {deadline}"
